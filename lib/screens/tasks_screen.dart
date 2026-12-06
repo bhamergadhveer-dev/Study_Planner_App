@@ -17,10 +17,49 @@ class _TasksScreenState extends State<TasksScreen> {
 
   // Open Add Task screen.
   // Refresh this screen when returning.
-  void openAddTask() async {
-    await Navigator.pushNamed(context, "/add-task");
-
+  Future<void> openAddTask() async {
+    Object? result = await Navigator.pushNamed(context, "/add-task");
+    if (!mounted) return;
     setState(() {});
+    if (result == "added" || result == "edited") {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result == "added" ? "Task added." : "Task updated."),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleTaskAction(
+    Map<String, String> task,
+    String action,
+  ) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (action == "edit") {
+      Object? result = await Navigator.pushNamed(
+        context,
+        "/add-task",
+        arguments: task,
+      );
+      if (!mounted) return;
+      setState(() {});
+      if (result == "edited") {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Task updated.")));
+      }
+      return;
+    }
+
+    if (!await confirmDelete(context, "task '${task["title"]}'") || !mounted) {
+      return;
+    }
+    setState(() {
+      tasks.remove(task);
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text("Task deleted.")));
   }
 
   bool _isOverdue(Map<String, String> task) {
@@ -78,18 +117,29 @@ class _TasksScreenState extends State<TasksScreen> {
         : task["priority"] == "Medium"
         ? "Med"
         : task["priority"]!;
-    return card(
-      taskRow(
-        task["title"]!,
-        task["subject"]!,
-        task["done"] == "true",
-        pill(tag),
-        onTap: () {
-          setState(() {
-            task["done"] = task["done"] == "true" ? "false" : "true";
-          });
-        },
-      ),
+    return card(_taskRowWithActions(task, pill(tag)));
+  }
+
+  Widget _taskRowWithActions(Map<String, String> task, Widget tag) {
+    return Row(
+      children: [
+        Expanded(
+          child: taskRow(
+            task["title"]!,
+            task["subject"]!,
+            task["done"] == "true",
+            tag,
+            onTap: () {
+              setState(() {
+                bool wasDone = task["done"] == "true";
+                task["done"] = wasDone ? "false" : "true";
+                task["completedOn"] = wasDone ? "" : dateKey(DateTime.now());
+              });
+            },
+          ),
+        ),
+        recordMenu(onSelected: (action) => _handleTaskAction(task, action)),
+      ],
     );
   }
 
@@ -149,6 +199,17 @@ class _TasksScreenState extends State<TasksScreen> {
 
           SizedBox(height: 14),
 
+          if (selectedTab != "Overdue" &&
+              !tasks.any((task) => _matchesFilter(task)))
+            card(
+              Text(
+                selectedTab == "Done"
+                    ? "No completed tasks yet."
+                    : "No tasks here yet. Add a task to get started.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
+
           for (String group in ["Today", "Tomorrow", "This Week"])
             if (selectedTab != "Overdue" &&
                 _tasksForGroup(group).isNotEmpty) ...[
@@ -164,25 +225,13 @@ class _TasksScreenState extends State<TasksScreen> {
                       ) ...[
                         if (i > 0)
                           Divider(color: AppColors.grayMid, height: 22),
-                        taskRow(
-                          _tasksForGroup(group)[i]["title"]!,
-                          _tasksForGroup(group)[i]["subject"]!,
-                          _tasksForGroup(group)[i]["done"] == "true",
+                        _taskRowWithActions(
+                          _tasksForGroup(group)[i],
                           pill(
                             _tasksForGroup(group)[i]["priority"] == "Medium"
                                 ? "Med"
                                 : _tasksForGroup(group)[i]["priority"]!,
                           ),
-                          onTap: () {
-                            setState(() {
-                              Map<String, String> task = _tasksForGroup(
-                                group,
-                              )[i];
-                              task["done"] = task["done"] == "true"
-                                  ? "false"
-                                  : "true";
-                            });
-                          },
                         ),
                       ],
                     ],

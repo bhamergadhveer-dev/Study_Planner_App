@@ -4,18 +4,83 @@ import '../helpers.dart';
 import '../user_data.dart';
 
 // SCREEN 5: SUBJECT DETAILS
-class SubjectDetailsScreen extends StatelessWidget {
+class SubjectDetailsScreen extends StatefulWidget {
   const SubjectDetailsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    Object? routeArgument = ModalRoute.of(context)?.settings.arguments;
-    Map<String, String> subject = subjects.first;
-    if (routeArgument is Map<String, String>) {
-      subject = routeArgument;
+  State<SubjectDetailsScreen> createState() => _SubjectDetailsScreenState();
+}
+
+class _SubjectDetailsScreenState extends State<SubjectDetailsScreen> {
+  Map<String, String> _selectedSubject() {
+    Object? argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is Map<String, String>) return argument;
+    return subjects.first;
+  }
+
+  Future<void> _handleSubjectAction(String action) async {
+    Map<String, String> subject = _selectedSubject();
+    if (action == "edit") {
+      Object? result = await Navigator.pushNamed(
+        context,
+        "/add-subject",
+        arguments: subject,
+      );
+      if (!mounted) return;
+      if (result == "edited") {
+        setState(() {});
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Subject updated.")));
+      }
+      return;
     }
 
+    String name = subject["name"]!;
+    if (!await confirmDelete(context, "subject '$name'") || !mounted) return;
+    subjects.removeWhere((item) => identical(item, subject));
+    tasks.removeWhere((task) => task["subject"] == name);
+    exams.removeWhere((exam) => exam["subject"] == name);
+    Navigator.pop(context, "deleted");
+  }
+
+  Widget _courseInfoRow(String label, String value) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Map<String, String> subject = _selectedSubject();
     String subjectName = subject["name"]!;
+    List<MapEntry<String, String>> courseInformation = [
+      MapEntry("Course code", subject["code"] ?? ""),
+      MapEntry("Credit hours", subject["creditHours"] ?? ""),
+      MapEntry("Teacher", subject["teacher"] ?? ""),
+    ].where((item) => item.value.isNotEmpty).toList();
     List<Map<String, String>> subjectTasks = tasks
         .where((task) => task["subject"] == subjectName)
         .toList();
@@ -43,12 +108,26 @@ class SubjectDetailsScreen extends StatelessWidget {
           subjectName,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
+        actions: [recordMenu(onSelected: _handleSubjectAction)],
       ),
 
       // Main screen content.
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
+          if (courseInformation.isNotEmpty) ...[
+            sectionTitle("Course Information"),
+            card(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (MapEntry<String, String> item in courseInformation)
+                    _courseInfoRow(item.key, item.value),
+                ],
+              ),
+            ),
+          ],
+
           // 1. Overall progress card.
           colorCard(
             Row(
@@ -135,6 +214,14 @@ class SubjectDetailsScreen extends StatelessWidget {
 
           // 3. Assignments.
           sectionTitle("Assignments"),
+
+          if (subjectTasks.isEmpty && subjectExams.isEmpty)
+            card(
+              Text(
+                "No tasks or exams for this subject yet.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
 
           for (Map<String, String> task in subjectTasks)
             taskRow(

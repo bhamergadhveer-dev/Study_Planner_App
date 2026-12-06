@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // All app data stays in memory while the app is running.
 const String demoName = "Demo";
 const String demoEmail = "demo@example.com";
@@ -6,11 +8,15 @@ const String demoPassword = "12345678";
 String userName = demoName;
 String userEmail = demoEmail;
 String userPassword = demoPassword;
+Uint8List? userProfileImageBytes;
 
 // Accounts created during this app session can also sign in later.
-final List<Map<String, String>> accounts = [
-  {"name": demoName, "email": demoEmail, "password": demoPassword},
-];
+final Map<String, String> demoAccount = {
+  "name": demoName,
+  "email": demoEmail,
+  "password": demoPassword,
+};
+final List<Map<String, String>> accounts = [demoAccount];
 
 List<Map<String, String>> subjects = _defaultSubjects();
 List<Map<String, String>> tasks = _defaultTasks();
@@ -21,32 +27,74 @@ DateTime selectedScheduleDate = DateTime(2026, 9, 22);
 List<Map<String, String>> _defaultSubjects() {
   return [
     {
-      "initials": "DB",
-      "name": "Database Systems",
-      "info": "6 tasks · 2 exams",
-      "percent": "70%",
-      "resource": "Lecture Slides — Week 5",
+      "initials": "HC",
+      "name": "Human Computer Interaction",
+      "code": "ITC-502",
+      "creditHours": "3(2-1)",
+      "teacher": "Dr. Suhni Abbasi",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "Human Computer Interaction study materials",
     },
     {
-      "initials": "UX",
-      "name": "UI / UX Design",
-      "info": "4 tasks · 1 exam",
-      "percent": "45%",
-      "resource": "UI / UX study materials",
+      "initials": "SN",
+      "name": "Systems and Network Administration",
+      "code": "ITC-504",
+      "creditHours": "3(2-1)",
+      "teacher": "Mr. Shahab Raheem",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "Systems and Network Administration study materials",
     },
     {
-      "initials": "OS",
-      "name": "Operating Systems",
-      "info": "3 tasks · 1 exam",
-      "percent": "30%",
-      "resource": "Operating Systems study materials",
+      "initials": "WE",
+      "name": "Web Engineering",
+      "code": "ITC-506",
+      "creditHours": "3(2-1)",
+      "teacher": "Mr. Noor Nabi",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "Web Engineering study materials",
     },
     {
-      "initials": "CN",
-      "name": "Computer Networks",
-      "info": "5 tasks · 0 exams",
-      "percent": "15%",
-      "resource": "Computer Networks study materials",
+      "initials": "MA",
+      "name": "Mobile Application Development (Section A)",
+      "code": "ITC-508",
+      "creditHours": "3(2-1)",
+      "teacher": "Mr. Rahib Talpur (Section A)",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "Mobile Application Development study materials",
+    },
+    {
+      "initials": "MA",
+      "name": "Mobile Application Development (Section B)",
+      "code": "ITC-508",
+      "creditHours": "3(2-1)",
+      "teacher": "Visiting Faculty (Section B)",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "Mobile Application Development study materials",
+    },
+    {
+      "initials": "SI",
+      "name": "System Integration and Architecture",
+      "code": "ITC-510",
+      "creditHours": "3(3-0)",
+      "teacher": "Dr. Kavita Tabbasum",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "System Integration and Architecture study materials",
+    },
+    {
+      "initials": "IT",
+      "name": "IT Project Management",
+      "code": "ITC-512",
+      "creditHours": "3(3-0)",
+      "teacher": "Prof. Dr. Mukhtiar Memon",
+      "info": "0 tasks · 0 exams",
+      "percent": "0%",
+      "resource": "IT Project Management study materials",
     },
   ];
 }
@@ -63,76 +111,11 @@ DateTime? readDate(String? value) {
 }
 
 List<Map<String, String>> _defaultTasks() {
-  DateTime today = DateTime.now();
-  return [
-    {
-      "title": "Read Chapter 4 — OS",
-      "subject": "Operating Systems",
-      "priority": "Medium",
-      "notes": "",
-      "done": "false",
-      "dueDate": dateKey(today),
-      "dueTime": "6 PM",
-      "userAdded": "false",
-    },
-    {
-      "title": "Submit Lab Report",
-      "subject": "Database Systems",
-      "priority": "Medium",
-      "notes": "",
-      "done": "true",
-      "dueDate": dateKey(today),
-      "dueTime": "Done",
-      "userAdded": "false",
-    },
-    {
-      "title": "Wireframe Review",
-      "subject": "UI / UX Design",
-      "priority": "High",
-      "notes": "",
-      "done": "false",
-      "dueDate": dateKey(today.add(Duration(days: 1))),
-      "dueTime": "",
-      "userAdded": "false",
-    },
-    {
-      "title": "Practice Quiz 2",
-      "subject": "Database Systems",
-      "priority": "Medium",
-      "notes": "",
-      "done": "false",
-      "dueDate": dateKey(today.add(Duration(days: 1))),
-      "dueTime": "",
-      "userAdded": "false",
-    },
-    {
-      "title": "Network Topology Diagram",
-      "subject": "Computer Networks",
-      "priority": "Low",
-      "notes": "",
-      "done": "false",
-      "dueDate": dateKey(today.add(Duration(days: 3))),
-      "dueTime": "",
-      "userAdded": "false",
-    },
-  ];
+  return [];
 }
 
 List<Map<String, String>> _defaultExams() {
-  return [
-    {
-      "title": "Database Systems — Quiz 2",
-      "subject": "Database Systems",
-      "details": "Sep 23, 10:00 AM · Room 204",
-      "days": "2 days",
-    },
-    {
-      "title": "Operating Systems — Midterm",
-      "subject": "Operating Systems",
-      "details": "Oct 2, 9:00 AM · Room 110",
-      "days": "11 days",
-    },
-  ];
+  return [];
 }
 
 List<Map<String, String>> _defaultStudyBlocks() {
@@ -187,6 +170,10 @@ void resetUser() {
   userName = demoName;
   userEmail = demoEmail;
   userPassword = demoPassword;
+  userProfileImageBytes = null;
+  demoAccount["name"] = demoName;
+  demoAccount["email"] = demoEmail;
+  demoAccount["password"] = demoPassword;
   subjects = _defaultSubjects();
   tasks = _defaultTasks();
   exams = _defaultExams();

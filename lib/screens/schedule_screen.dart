@@ -120,15 +120,90 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     });
   }
 
-  // Create one study block card.
-  Widget studyBlock(String time, String tag, Color bg, Color fg) {
-    return card(
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(time, style: TextStyle(fontSize: 13, color: AppColors.ink)),
+  Future<void> addStudyBlock() async {
+    Object? result = await Navigator.pushNamed(context, "/add-study-block");
+    if (!mounted) return;
+    setState(() {});
+    if (result == "added") {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Study block added.")));
+    }
+  }
 
-          colorPill(tag, bg, fg),
+  Future<void> _handleBlockAction(
+    Map<String, String> block,
+    String action,
+  ) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (action == "edit") {
+      Object? result = await Navigator.pushNamed(
+        context,
+        "/add-study-block",
+        arguments: block,
+      );
+      if (!mounted) return;
+      setState(() {});
+      if (result == "edited") {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Study block updated.")));
+      }
+      return;
+    }
+
+    String title = block["title"]!;
+    if (!await confirmDelete(context, "study block '$title'") || !mounted) {
+      return;
+    }
+    setState(() {
+      studyBlocks.remove(block);
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text("Study block deleted.")));
+  }
+
+  // Create one study block card.
+  Widget studyBlock(Map<String, String> block, int index) {
+    return card(
+      Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.only(right: 48),
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      block["time"]!,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: AppColors.ink),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: colorPill(
+                        block["title"]!,
+                        tagBg[index % tagBg.length],
+                        tagFg[index % tagFg.length],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: recordMenu(
+              onSelected: (action) => _handleBlockAction(block, action),
+            ),
+          ),
         ],
       ),
     );
@@ -251,27 +326,28 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             "${selectedScheduleDate.day}",
           ),
 
-          // DISPLAY ALL STUDY BLOCKS.
+          // DISPLAY STUDY BLOCKS FOR THE SELECTED DAY.
           for (int i = 0; i < studyBlocks.length; i++)
             if (studyBlocks[i]["date"] == null ||
                 studyBlocks[i]["date"] == dateKey(selectedScheduleDate))
-              studyBlock(
-                studyBlocks[i]["time"]!,
-                studyBlocks[i]["title"]!,
-                tagBg[i % tagBg.length],
-                tagFg[i % tagFg.length],
+              studyBlock(studyBlocks[i], i),
+
+          if (!studyBlocks.any(
+            (block) =>
+                block["date"] == null ||
+                block["date"] == dateKey(selectedScheduleDate),
+          ))
+            card(
+              Text(
+                "No study blocks for this day yet.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
               ),
+            ),
 
           SizedBox(height: 2),
 
           // ADD STUDY BLOCK BUTTON.
-          outlineButton("+ Add Study Block", () {
-            // Open Add Study Block screen.
-            Navigator.pushNamed(context, "/add-study-block").then((value) {
-              // Refresh the schedule after returning.
-              setState(() {});
-            });
-          }),
+          outlineButton("+ Add Study Block", addStudyBlock),
         ],
       ),
 

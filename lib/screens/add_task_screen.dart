@@ -14,13 +14,31 @@ class AddTaskScreen extends StatefulWidget {
 class _AddTaskScreenState extends State<AddTaskScreen> {
   // Store the selected priority.
   String selectedPriority = "High";
-  String selectedSubject = "Database Systems";
+  String selectedSubject = subjects.isEmpty ? "" : subjects.first["name"]!;
   DateTime dueDate = DateTime.now();
+  Map<String, String>? editingTask;
+  bool routeLoaded = false;
 
   // Controllers for input fields.
   final titleController = TextEditingController();
   final notesController = TextEditingController();
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (routeLoaded) return;
+    Object? argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is Map<String, String>) {
+      editingTask = argument;
+      titleController.text = argument["title"] ?? "";
+      notesController.text = argument["notes"] ?? "";
+      selectedSubject = argument["subject"] ?? selectedSubject;
+      selectedPriority = argument["priority"] ?? selectedPriority;
+      dueDate = readDate(argument["dueDate"]) ?? DateTime.now();
+    }
+    routeLoaded = true;
+  }
 
   // Create a label for each field.
   Widget label(String text) {
@@ -143,20 +161,28 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   // Save the task.
   void saveTask() {
-    // Add the task to the shared list.
-    tasks.add({
-      "title": titleController.text.trim(),
-      "subject": selectedSubject,
-      "priority": selectedPriority,
-      "notes": notesController.text.trim(),
-      "done": "false",
-      "dueDate": dateKey(dueDate),
-      "dueTime": "",
-      "userAdded": "true",
-    });
+    if (editingTask == null) {
+      tasks.add({
+        "title": titleController.text.trim(),
+        "subject": selectedSubject,
+        "priority": selectedPriority,
+        "notes": notesController.text.trim(),
+        "done": "false",
+        "completedOn": "",
+        "dueDate": dateKey(dueDate),
+        "dueTime": "",
+        "userAdded": "true",
+      });
+    } else {
+      editingTask!["title"] = titleController.text.trim();
+      editingTask!["subject"] = selectedSubject;
+      editingTask!["priority"] = selectedPriority;
+      editingTask!["notes"] = notesController.text.trim();
+      editingTask!["dueDate"] = dateKey(dueDate);
+    }
 
     // Return to the Tasks screen.
-    Navigator.pop(context);
+    Navigator.pop(context, editingTask == null ? "added" : "edited");
   }
 
   // Dispose controllers when the screen closes.
@@ -189,7 +215,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         ),
 
         title: Text(
-          "Add New Task",
+          editingTask == null ? "Add New Task" : "Edit Task",
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
@@ -252,11 +278,15 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             SizedBox(height: 14),
 
             // SAVE TASK BUTTON.
-            wideButton("Save Task", AppColors.primary, () {
-              if (formKey.currentState!.validate()) {
-                saveTask();
-              }
-            }),
+            wideButton(
+              editingTask == null ? "Save Task" : "Update Task",
+              AppColors.primary,
+              () {
+                if (formKey.currentState!.validate()) {
+                  saveTask();
+                }
+              },
+            ),
           ],
         ),
       ),

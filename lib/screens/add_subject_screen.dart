@@ -11,8 +11,36 @@ final subjectFormKey = GlobalKey<FormState>();
 // Controller for the subject name field.
 final subjectController = TextEditingController();
 
-class AddSubjectScreen extends StatelessWidget {
+class AddSubjectScreen extends StatefulWidget {
   const AddSubjectScreen({super.key});
+
+  @override
+  State<AddSubjectScreen> createState() => _AddSubjectScreenState();
+}
+
+class _AddSubjectScreenState extends State<AddSubjectScreen> {
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+  final TextEditingController subjectController = TextEditingController();
+  Map<String, String>? editingSubject;
+  bool routeLoaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (routeLoaded) return;
+    Object? argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is Map<String, String>) {
+      editingSubject = argument;
+      subjectController.text = argument["name"]!;
+    }
+    routeLoaded = true;
+  }
+
+  @override
+  void dispose() {
+    subjectController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,21 +58,20 @@ class AddSubjectScreen extends StatelessWidget {
         // Close button.
         leading: IconButton(
           onPressed: () {
-            subjectController.clear();
             Navigator.pop(context);
           },
           icon: Icon(Icons.close),
         ),
 
         title: Text(
-          "Add Subject",
+          editingSubject == null ? "Add Subject" : "Edit Subject",
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
 
       // Form for entering subject information.
       body: Form(
-        key: subjectFormKey,
+        key: formKey,
         child: ListView(
           padding: EdgeInsets.all(20),
           children: [
@@ -77,11 +104,12 @@ class AddSubjectScreen extends StatelessWidget {
             // Save subject button.
             wideButton("Save Subject", AppColors.primary, () {
               // Check the input field.
-              if (subjectFormKey.currentState!.validate()) {
+              if (formKey.currentState!.validate()) {
                 // Get the subject name.
                 String name = subjectController.text.trim();
                 bool alreadyExists = subjects.any(
                   (subject) =>
+                      !identical(subject, editingSubject) &&
                       subject["name"]!.toLowerCase() == name.toLowerCase(),
                 );
 
@@ -92,20 +120,31 @@ class AddSubjectScreen extends StatelessWidget {
                   return;
                 }
 
-                // Add the new subject to the shared list.
-                subjects.add({
-                  "initials": makeInitials(name),
-                  "name": name,
-                  "info": "0 tasks · 0 exams",
-                  "percent": "0%",
-                  "resource": "$name study materials",
-                });
-
-                // Clear the input field.
-                subjectController.clear();
-
-                // Return to the Subjects screen.
-                Navigator.pop(context);
+                if (editingSubject == null) {
+                  subjects.add({
+                    "initials": makeInitials(name),
+                    "name": name,
+                    "info": "0 tasks · 0 exams",
+                    "percent": "0%",
+                    "resource": "$name study materials",
+                  });
+                  Navigator.pop(context, "added");
+                } else {
+                  String oldName = editingSubject!["name"]!;
+                  editingSubject!["name"] = name;
+                  editingSubject!["initials"] = makeInitials(name);
+                  if (editingSubject!["resource"] ==
+                      "$oldName study materials") {
+                    editingSubject!["resource"] = "$name study materials";
+                  }
+                  for (Map<String, String> task in tasks) {
+                    if (task["subject"] == oldName) task["subject"] = name;
+                  }
+                  for (Map<String, String> exam in exams) {
+                    if (exam["subject"] == oldName) exam["subject"] = name;
+                  }
+                  Navigator.pop(context, "edited");
+                }
               }
             }),
           ],

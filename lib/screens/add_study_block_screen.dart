@@ -5,16 +5,55 @@ import '../user_data.dart';
 
 // SCREEN: ADD STUDY BLOCK
 
-// Form key for validation.
-final blockFormKey = GlobalKey<FormState>();
-
-// Controllers for the input fields.
-final blockTitleController = TextEditingController();
-final startController = TextEditingController();
-final endController = TextEditingController();
-
-class AddStudyBlockScreen extends StatelessWidget {
+class AddStudyBlockScreen extends StatefulWidget {
   const AddStudyBlockScreen({super.key});
+
+  @override
+  State<AddStudyBlockScreen> createState() => _AddStudyBlockScreenState();
+}
+
+class _AddStudyBlockScreenState extends State<AddStudyBlockScreen> {
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+  final TextEditingController titleController = TextEditingController();
+  final TextEditingController startController = TextEditingController();
+  final TextEditingController endController = TextEditingController();
+  Map<String, String>? editingBlock;
+  bool routeLoaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (routeLoaded) return;
+    Object? argument = ModalRoute.of(context)?.settings.arguments;
+    if (argument is Map<String, String>) {
+      editingBlock = argument;
+      titleController.text = argument["title"] ?? "";
+      List<String> times = (argument["time"] ?? "").split("–");
+      if (times.length == 2) {
+        String start = times[0].trim();
+        String end = times[1].trim();
+        RegExpMatch? period = RegExp(
+          r"(AM|PM)$",
+          caseSensitive: false,
+        ).firstMatch(end);
+        if (period != null &&
+            !RegExp(r"(AM|PM)$", caseSensitive: false).hasMatch(start)) {
+          start = "$start ${period.group(1)}";
+        }
+        startController.text = start;
+        endController.text = end;
+      }
+    }
+    routeLoaded = true;
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    startController.dispose();
+    endController.dispose();
+    super.dispose();
+  }
 
   // Create a label above each input field.
   Widget label(String text) {
@@ -25,13 +64,6 @@ class AddStudyBlockScreen extends StatelessWidget {
         style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
       ),
     );
-  }
-
-  // Clear all three input fields.
-  void clearBoxes() {
-    blockTitleController.clear();
-    startController.clear();
-    endController.clear();
   }
 
   @override
@@ -50,21 +82,20 @@ class AddStudyBlockScreen extends StatelessWidget {
         // Close button.
         leading: IconButton(
           onPressed: () {
-            clearBoxes();
             Navigator.pop(context);
           },
           icon: Icon(Icons.close),
         ),
 
         title: Text(
-          "Add Study Block",
+          editingBlock == null ? "Add Study Block" : "Edit Study Block",
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
 
       // Study block form.
       body: Form(
-        key: blockFormKey,
+        key: formKey,
         child: ListView(
           padding: EdgeInsets.all(20),
           children: [
@@ -72,7 +103,7 @@ class AddStudyBlockScreen extends StatelessWidget {
             label("What will you study?"),
 
             TextFormField(
-              controller: blockTitleController,
+              controller: titleController,
               decoration: fieldStyle("e.g. Math revision"),
 
               validator: (value) {
@@ -134,26 +165,34 @@ class AddStudyBlockScreen extends StatelessWidget {
             SizedBox(height: 20),
 
             // SAVE STUDY BLOCK BUTTON.
-            wideButton("Save Study Block", AppColors.primary, () {
-              // Check all input fields.
-              if (blockFormKey.currentState!.validate()) {
-                String start = startController.text.trim();
-                String end = endController.text.trim();
+            wideButton(
+              editingBlock == null ? "Save Study Block" : "Update Study Block",
+              AppColors.primary,
+              () {
+                // Check all input fields.
+                if (formKey.currentState!.validate()) {
+                  String start = startController.text.trim();
+                  String end = endController.text.trim();
 
-                // Add the new study block to the shared list.
-                studyBlocks.add({
-                  "time": "$start – $end",
-                  "title": blockTitleController.text.trim(),
-                  "date": dateKey(selectedScheduleDate),
-                });
+                  if (editingBlock == null) {
+                    studyBlocks.add({
+                      "time": "$start – $end",
+                      "title": titleController.text.trim(),
+                      "date": dateKey(selectedScheduleDate),
+                    });
+                  } else {
+                    editingBlock!["time"] = "$start – $end";
+                    editingBlock!["title"] = titleController.text.trim();
+                  }
 
-                // Clear all input fields.
-                clearBoxes();
-
-                // Return to the Schedule screen.
-                Navigator.pop(context);
-              }
-            }),
+                  // Return to the Schedule screen.
+                  Navigator.pop(
+                    context,
+                    editingBlock == null ? "added" : "edited",
+                  );
+                }
+              },
+            ),
           ],
         ),
       ),

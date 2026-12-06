@@ -12,4 +12,5 @@ class AppColors {
   static const Color inkSoft = Color(0xFF59674A); // small grey text
   static const Color subjectGreen = Color(0xFF3F8F63); // OS icon square
   static const Color subjectGold = Color(0xFFC2A14D); // CN icon square
+  static const Color error = Color(0xFF9B2C2C);
 }

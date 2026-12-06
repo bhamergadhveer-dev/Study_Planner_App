@@ -76,11 +76,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   subjectTasks.length)
               .round();
     String displayName = subject["name"]!;
-    if (displayName == "Database Systems") displayName = "Database";
-    if (displayName == "UI / UX Design") displayName = "UI / UX";
     return InkWell(
-      onTap: () {
-        Navigator.pushNamed(context, "/subject-details", arguments: subject);
+      onTap: () async {
+        Object? result = await Navigator.pushNamed(
+          context,
+          "/subject-details",
+          arguments: subject,
+        );
+        if (!context.mounted) return;
+        if (result == "deleted") {
+          setState(() {});
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Subject deleted.")));
+        }
       },
       child: card(
         Column(
@@ -101,6 +110,21 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openQuickAction(String route) async {
+    Object? result = await Navigator.pushNamed(context, route);
+    if (!mounted) return;
+    setState(() {});
+    if (result == "added") {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            route == "/add-task" ? "Task added." : "Subject added.",
+          ),
+        ),
+      );
+    }
+  }
+
   String _taskDueLabel(Map<String, String> task) {
     DateTime? dueDate = readDate(task["dueDate"]);
     if (dueDate == null) return "No due date";
@@ -114,6 +138,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    int pendingTasks = tasks.where((task) => task["done"] != "true").length;
+    int completedTasks = tasks.where((task) => task["done"] == "true").length;
     List<Map<String, String>> todayTasks = tasks.where((task) {
       return task["dueDate"] == dateKey(DateTime.now());
     }).toList();
@@ -124,7 +150,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 0
         : (completedToday * 100 / todayTasks.length).round();
     List<Map<String, String>> upcomingTasks =
-        tasks.where((task) => task["done"] != "true").toList()..sort(
+        tasks.where((task) {
+          DateTime? dueDate = readDate(task["dueDate"]);
+          DateTime today = DateTime.now();
+          return task["done"] != "true" &&
+              dueDate != null &&
+              !DateTime(
+                dueDate.year,
+                dueDate.month,
+                dueDate.day,
+              ).isBefore(DateTime(today.year, today.month, today.day));
+        }).toList()..sort(
           (first, second) =>
               (first["dueDate"] ?? "").compareTo(second["dueDate"] ?? ""),
         );
@@ -214,6 +250,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 // Progress bar.
                 progressBar(progress, Colors.white, Colors.white30),
+                SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "${subjects.length} subjects",
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                    Text(
+                      "$pendingTasks pending",
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                    Text(
+                      "$completedTasks done",
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                  ],
+                ),
               ],
             ),
             AppColors.primary,
@@ -242,6 +296,14 @@ class _HomeScreenState extends State<HomeScreen> {
               "/tasks",
             ),
 
+          if (exams.isEmpty && upcomingTasks.isEmpty)
+            card(
+              Text(
+                "No upcoming deadlines.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
+
           // 3. My subjects.
           sectionTitle("My Subjects"),
 
@@ -260,6 +322,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ],
             ),
+
+          SizedBox(height: 2),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openQuickAction("/add-task"),
+                  icon: Icon(Icons.add_task, size: 18),
+                  label: Text("Add task"),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: Size(0, 46),
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    side: BorderSide(color: AppColors.grayMid),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openQuickAction("/add-subject"),
+                  icon: Icon(Icons.menu_book, size: 18),
+                  label: Text("Add subject"),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: Size(0, 46),
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    side: BorderSide(color: AppColors.grayMid),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
 

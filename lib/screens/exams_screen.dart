@@ -99,6 +99,14 @@ class ExamsScreen extends StatelessWidget {
           // UPCOMING EXAMS.
           sectionTitle("Upcoming Exams"),
 
+          if (exams.isEmpty)
+            card(
+              Text(
+                "No exams scheduled yet.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
+
           for (int i = 0; i < exams.length; i++)
             examCard(
               exams[i]["title"]!,

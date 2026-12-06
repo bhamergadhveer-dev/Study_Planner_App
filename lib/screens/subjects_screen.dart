@@ -26,7 +26,12 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   List<Map<String, String>> get visibleSubjects {
     String query = searchController.text.trim().toLowerCase();
     return subjects.where((subject) {
-      return subject["name"]!.toLowerCase().contains(query);
+      return [
+        subject["name"],
+        subject["code"],
+        subject["creditHours"],
+        subject["teacher"],
+      ].any((value) => value?.toLowerCase().contains(query) ?? false);
     }).toList();
   }
 
@@ -56,76 +61,98 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   // Creates one subject card.
   Widget subjectItem(
     BuildContext context,
-    String initials,
-    String name,
+    Map<String, String> subject,
     String info,
     String percent,
     Color squareColor,
     Color pillBg,
     Color pillFg,
   ) {
+    String initials = subject["initials"]!;
+    String name = subject["name"]!;
     return InkWell(
-      onTap: () {
-        Navigator.pushNamed(
+      onTap: () async {
+        Object? result = await Navigator.pushNamed(
           context,
           "/subject-details",
-          arguments: subjects.firstWhere((subject) => subject["name"] == name),
+          arguments: subject,
         );
+        if (!context.mounted) return;
+        setState(() {});
+        if (result == "deleted") {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Subject deleted.")));
+        }
       },
       child: card(
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             // Subject icon and information.
-            Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: squareColor,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: squareColor,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                initials,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
                 ),
-
-                SizedBox(width: 11),
-
-                // Subject name and details.
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      info,
-                      style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-
+            SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  if (subject["code"] != null)
+                    Text(
+                      "${subject["code"]} · ${subject["creditHours"]} Cr.Hrs",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: AppColors.inkSoft),
+                    ),
+                  Text(
+                    info,
+                    style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 8),
             // Subject progress label.
             colorPill(percent, pillBg, pillFg),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> addSubject() async {
+    Object? result = await Navigator.pushNamed(context, "/add-subject");
+    if (!mounted) return;
+    setState(() {});
+    if (result == "added") {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Subject added.")));
+    }
   }
 
   @override
@@ -160,11 +187,20 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
           SizedBox(height: 14),
 
           // Display subjects matching the search text.
+          if (visibleSubjects.isEmpty)
+            card(
+              Text(
+                subjects.isEmpty
+                    ? "No subjects yet. Add your first subject."
+                    : "No subjects match your search.",
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
+
           for (int i = 0; i < visibleSubjects.length; i++)
             subjectItem(
               context,
-              visibleSubjects[i]["initials"]!,
-              visibleSubjects[i]["name"]!,
+              visibleSubjects[i],
               subjectInfo(visibleSubjects[i]["name"]!),
               subjectProgress(
                 visibleSubjects[i]["name"]!,
@@ -186,12 +222,7 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
           SizedBox(height: 4),
 
           // Open Add Subject screen.
-          wideButton("+ Add Subject", AppColors.primary, () {
-            Navigator.pushNamed(context, "/add-subject").then((value) {
-              // Refresh the subject list after returning.
-              setState(() {});
-            });
-          }),
+          wideButton("+ Add Subject", AppColors.primary, addSubject),
         ],
       ),
 

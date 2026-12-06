@@ -17,12 +17,17 @@ Widget colorCard(Widget child, Color color) {
   return Container(
     width: double.infinity,
     margin: EdgeInsets.only(bottom: 14), // space below the card
-    padding: EdgeInsets.all(15), // space inside the card
+    padding: EdgeInsets.all(16), // space inside the card
     decoration: BoxDecoration(
       color: color,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.grayMid.withValues(alpha: 0.7)),
       boxShadow: [
-        BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1)),
+        BoxShadow(
+          color: AppColors.ink.withValues(alpha: 0.05),
+          blurRadius: 12,
+          offset: Offset(0, 3),
+        ),
       ],
     ),
     child: child,
@@ -99,19 +104,18 @@ Widget progressBar(int percent, Color fill, Color track) {
 }
 
 // ---------- buttons (Topic 5): full width, rounded ----------
-Widget wideButton(String text, Color color, Function onTap) {
+Widget wideButton(String text, Color color, VoidCallback onTap) {
   return SizedBox(
     width: double.infinity,
     child: ElevatedButton(
-      onPressed: () {
-        onTap();
-      },
+      onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         foregroundColor: Colors.white,
         elevation: 0,
-        padding: EdgeInsets.symmetric(vertical: 15),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: Size(0, 50),
+        padding: EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       ),
       child: Text(
         text,
@@ -121,19 +125,18 @@ Widget wideButton(String text, Color color, Function onTap) {
   );
 }
 
-Widget outlineButton(String text, Function onTap) {
+Widget outlineButton(String text, VoidCallback onTap) {
   return SizedBox(
     width: double.infinity,
     child: OutlinedButton(
-      onPressed: () {
-        onTap();
-      },
+      onPressed: onTap,
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
         backgroundColor: AppColors.primary,
         side: BorderSide(color: AppColors.primary),
-        padding: EdgeInsets.symmetric(vertical: 15),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        minimumSize: Size(0, 50),
+        padding: EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       ),
       child: Text(
         text,
@@ -158,10 +161,52 @@ InputDecoration iconFieldStyle(String hint, IconData? icon) {
     filled: true,
     fillColor: Colors.white,
     contentPadding: EdgeInsets.all(14),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(11),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: AppColors.grayMid),
     ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+    ),
+  );
+}
+
+Future<bool> confirmDelete(BuildContext context, String itemName) async {
+  bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text("Delete $itemName?"),
+      content: Text("This action cannot be undone."),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text("Cancel"),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          child: Text("Delete"),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+Widget recordMenu({required ValueChanged<String> onSelected}) {
+  return PopupMenuButton<String>(
+    tooltip: "More options",
+    icon: Icon(Icons.more_vert, size: 20, color: AppColors.inkSoft),
+    onSelected: onSelected,
+    itemBuilder: (context) => [
+      PopupMenuItem(value: "edit", child: Text("Edit")),
+      PopupMenuItem(
+        value: "delete",
+        child: Text("Delete", style: TextStyle(color: AppColors.error)),
+      ),
+    ],
   );
 }
 
