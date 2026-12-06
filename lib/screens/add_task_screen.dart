@@ -1,22 +1,40 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../helpers.dart';
+import '../user_data.dart';
 
-// SCREEN 7: ADD NEW TASK  (Topic 6 Form + validator)
-// The formKey sits above the class, exactly like in your notes.
-final taskFormKey = GlobalKey<FormState>();
+// SCREEN 7: ADD NEW TASK
+class AddTaskScreen extends StatefulWidget {
+  const AddTaskScreen({super.key});
 
-class AddTaskScreen extends StatelessWidget {
-  // A function: the small grey label above each box
+  @override
+  State<AddTaskScreen> createState() => _AddTaskScreenState();
+}
+
+class _AddTaskScreenState extends State<AddTaskScreen> {
+  // Store the selected priority.
+  String selectedPriority = "High";
+  String selectedSubject = "Database Systems";
+  DateTime dueDate = DateTime.now();
+
+  // Controllers for input fields.
+  final titleController = TextEditingController();
+  final notesController = TextEditingController();
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
+  // Create a label for each field.
   Widget label(String text) {
     return Padding(
       padding: EdgeInsets.only(bottom: 5),
-      child: Text(text, style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+      ),
     );
   }
 
-  // A function: a box that looks like a dropdown (text + ▾)
-  Widget selectBox(String text) {
+  // Create a selection-style box.
+  Widget selectBox(String text, IconData? icon, VoidCallback onTap) {
     return Container(
       margin: EdgeInsets.only(bottom: 12),
       padding: EdgeInsets.all(14),
@@ -25,81 +43,223 @@ class AddTaskScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: AppColors.grayMid, width: 1),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(text, style: TextStyle(fontSize: 13, color: AppColors.inkSoft)),
-          Text("▾", style: TextStyle(color: AppColors.inkSoft)),
-        ],
+      child: InkWell(
+        onTap: onTap,
+        child: Row(
+          children: [
+            // Show an icon if one is provided.
+            icon == null
+                ? SizedBox()
+                : Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: Icon(icon, size: 18, color: AppColors.inkSoft),
+                  ),
+
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ),
+
+            Icon(Icons.arrow_drop_down, color: AppColors.inkSoft),
+          ],
+        ),
       ),
     );
   }
 
+  String get formattedDueDate =>
+      "${_monthName(dueDate.month)} ${dueDate.day}, ${dueDate.year}";
+
+  String _monthName(int month) {
+    List<String> months = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ];
+    return months[month - 1];
+  }
+
+  Future<void> chooseSubject() async {
+    String? subject = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        children: [
+          for (Map<String, String> item in subjects)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, item["name"]),
+              child: Text(item["name"]!),
+            ),
+        ],
+      ),
+    );
+    if (subject != null) {
+      setState(() {
+        selectedSubject = subject;
+      });
+    }
+  }
+
+  Future<void> chooseDueDate() async {
+    DateTime? selectedDate = await showDatePicker(
+      context: context,
+      initialDate: dueDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (selectedDate != null) {
+      setState(() {
+        dueDate = selectedDate;
+      });
+    }
+  }
+
+  // Create clickable priority tabs.
+  Widget priorityTab(String title) {
+    bool isSelected = selectedPriority == title;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          selectedPriority = title;
+        });
+      },
+
+      child: isSelected
+          ? colorPill(title, AppColors.primary, Colors.white)
+          : pill(title),
+    );
+  }
+
+  // Save the task.
+  void saveTask() {
+    // Add the task to the shared list.
+    tasks.add({
+      "title": titleController.text.trim(),
+      "subject": selectedSubject,
+      "priority": selectedPriority,
+      "notes": notesController.text.trim(),
+      "done": "false",
+      "dueDate": dateKey(dueDate),
+      "dueTime": "",
+      "userAdded": "true",
+    });
+
+    // Return to the Tasks screen.
+    Navigator.pop(context);
+  }
+
+  // Dispose controllers when the screen closes.
+  @override
+  void dispose() {
+    titleController.dispose();
+    notesController.dispose();
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+
+      // Top navigation bar.
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        // the ✕ button goes back (Navigator.pop, Topic 9)
+
         leading: IconButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            Navigator.pop(context);
+          },
           icon: Icon(Icons.close),
         ),
-        title: Text("Add New Task",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+
+        title: Text(
+          "Add New Task",
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
+
+      // Task input form.
       body: Form(
-        key: taskFormKey,
+        key: formKey,
         child: ListView(
           padding: EdgeInsets.all(20),
           children: [
+            // TASK TITLE.
             label("Task Title"),
+
             TextFormField(
+              controller: titleController,
               decoration: fieldStyle("e.g. Finish SQL assignment"),
-              // validator: an error message, or null when it is fine
-              validator: (v) => v!.isEmpty ? "Enter a task title" : null,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return "Enter a task title";
+                }
+                return null;
+              },
             ),
+
             SizedBox(height: 12),
 
+            // SUBJECT.
             label("Subject"),
-            selectBox("Database Systems"),
 
+            selectBox(selectedSubject, null, chooseSubject),
+
+            // DUE DATE.
             label("Due Date"),
-            selectBox("📅 Sep 24, 2026"),
 
+            selectBox(formattedDueDate, Icons.calendar_today, chooseDueDate),
+
+            // PRIORITY.
             label("Priority"),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                colorPill("High", AppColors.primary, Colors.white),
-                pill("Medium"),
-                pill("Low"),
+                priorityTab("High"),
+                priorityTab("Medium"),
+                priorityTab("Low"),
               ],
             ),
+
             SizedBox(height: 14),
 
+            // NOTES.
             label("Notes"),
+
             TextFormField(
+              controller: notesController,
               maxLines: 3,
               decoration: fieldStyle("Add extra details..."),
             ),
+
             SizedBox(height: 14),
 
-            // validate() on the button, like the sign-up screen in the notes
+            // SAVE TASK BUTTON.
             wideButton("Save Task", AppColors.primary, () {
-              if (taskFormKey.currentState!.validate()) {
-                print("Task saved"); // saving for real comes later
-                Navigator.pop(context);
+              if (formKey.currentState!.validate()) {
+                saveTask();
               }
             }),
           ],
         ),
       ),
-      // no bottom bar here, same as the design
     );
   }
 }

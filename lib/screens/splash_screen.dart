@@ -1,19 +1,48 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 
-// SCREEN 1: SPLASH  (Topic 7 Container gradient + Topic 8 Stack)
-// Tap anywhere to continue. (An automatic timer needs setState, which
-// comes in a later topic.)
-class SplashScreen extends StatelessWidget {
+// SCREEN 1: SPLASH SCREEN
+// Automatically opens the Login screen after 2 seconds.
+// The user can also tap anywhere to continue.
+
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  bool hasNavigated = false;
+
+  void continueToLogin() {
+    if (hasNavigated || !mounted) return;
+    hasNavigated = true;
+    Navigator.pushReplacementNamed(context, "/login");
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Wait for 2 seconds, then open Login screen.
+    Future.delayed(Duration(seconds: 2), () {
+      continueToLogin();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: InkWell(
-        // pushReplacementNamed = open Login with no way back (Topic 9)
-        onTap: () => Navigator.pushReplacementNamed(context, "/login"),
+        // Open Login screen when the user taps anywhere.
+        onTap: continueToLogin,
+
         child: Container(
           width: double.infinity,
           height: double.infinity,
-          // green gradient: top = primary, bottom = darker green
+
+          // Green gradient background.
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [AppColors.primary, AppColors.primaryDark],
@@ -21,14 +50,16 @@ class SplashScreen extends StatelessWidget {
               end: Alignment.bottomCenter,
             ),
           ),
-          // Stack = layers. Layer 1: logo. Layer 2: dots at the bottom.
+
+          // Stack places the logo in the center and dots at the bottom.
           child: Stack(
             children: [
+              // Center logo and app name.
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // logo box: see-through white with a thin border
+                    // Logo box.
                     Container(
                       width: 92,
                       height: 92,
@@ -47,7 +78,10 @@ class SplashScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+
                     SizedBox(height: 23),
+
+                    // App name.
                     Text(
                       "StudyPlan",
                       style: TextStyle(
@@ -57,7 +91,10 @@ class SplashScreen extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
+
                     SizedBox(height: 8),
+
+                    // App tagline.
                     Text(
                       "Plan smarter. Study better.",
                       style: TextStyle(color: Colors.white70, fontSize: 14),
@@ -65,7 +102,8 @@ class SplashScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              // the three dots, pinned near the bottom
+
+              // Three decorative dots at the bottom.
               Positioned(
                 bottom: 45,
                 left: 0,
@@ -81,7 +119,9 @@ class SplashScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
+
                     SizedBox(width: 8),
+
                     Container(
                       width: 9,
                       height: 7,
@@ -90,7 +130,9 @@ class SplashScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(11),
                       ),
                     ),
+
                     SizedBox(width: 8),
+
                     Container(
                       width: 9,
                       height: 7,

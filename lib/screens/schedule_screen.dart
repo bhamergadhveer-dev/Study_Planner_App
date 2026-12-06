@@ -1,13 +1,30 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../helpers.dart';
+import '../user_data.dart';
 
 // SCREEN 8: STUDY SCHEDULE
-// The calendar is 3 Rows. Each Row has 7 equal boxes (Expanded).
-class ScheduleScreen extends StatelessWidget {
-  // A function: one calendar cell.
-  // type 0 = normal day, 1 = letter (S M T...), 2 = today, 3 = day with a task
-  Widget cell(String text, int type) {
+class ScheduleScreen extends StatefulWidget {
+  const ScheduleScreen({super.key});
+
+  @override
+  State<ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends State<ScheduleScreen> {
+  // Background colors for study block tags.
+  // Colors repeat after three blocks.
+  List<Color> tagBg = [AppColors.primary, AppColors.accent, AppColors.grayMid];
+
+  // Text colors for study block tags.
+  List<Color> tagFg = [Colors.white, Colors.white, AppColors.ink];
+
+  // Create one calendar cell.
+  // 0 = Normal day
+  // 1 = Day letter
+  // 2 = Today
+  // 3 = Day with a task
+  Widget cell(String text, int type, DateTime? date) {
     Color bg = Colors.transparent;
     Color fg = AppColors.inkSoft;
     FontWeight weight = FontWeight.normal;
@@ -16,11 +33,13 @@ class ScheduleScreen extends StatelessWidget {
       fg = AppColors.ink;
       weight = FontWeight.bold;
     }
+
     if (type == 2) {
       bg = AppColors.primary;
       fg = Colors.white;
       weight = FontWeight.bold;
     }
+
     if (type == 3) {
       bg = AppColors.accentLight;
       fg = AppColors.accent;
@@ -28,91 +47,247 @@ class ScheduleScreen extends StatelessWidget {
     }
 
     return Expanded(
-      child: Container(
-        margin: EdgeInsets.all(3),
-        padding: EdgeInsets.symmetric(vertical: 8),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        onTap: date == null
+            ? null
+            : () {
+                setState(() {
+                  selectedScheduleDate = date;
+                });
+              },
+        child: Container(
+          margin: EdgeInsets.all(3),
+          padding: EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 12, color: fg, fontWeight: weight),
+          ),
         ),
-        child: Text(text, style: TextStyle(fontSize: 12, color: fg, fontWeight: weight)),
       ),
     );
   }
 
-  // A function: one study block (time on the left, tag on the right)
+  String _monthName(int month) {
+    List<String> months = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+    return months[month - 1];
+  }
+
+  String _weekdayName(int weekday) {
+    List<String> weekdays = [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday",
+    ];
+    return weekdays[weekday - 1];
+  }
+
+  void _changeMonth(int amount) {
+    setState(() {
+      DateTime nextMonth = DateTime(
+        selectedScheduleDate.year,
+        selectedScheduleDate.month + amount,
+        1,
+      );
+      int day = selectedScheduleDate.day;
+      int lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+      selectedScheduleDate = DateTime(
+        nextMonth.year,
+        nextMonth.month,
+        day > lastDay ? lastDay : day,
+      );
+    });
+  }
+
+  // Create one study block card.
   Widget studyBlock(String time, String tag, Color bg, Color fg) {
     return card(
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(time, style: TextStyle(fontSize: 13, color: AppColors.ink)),
+
           colorPill(tag, bg, fg),
         ],
       ),
     );
   }
 
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.gray,
+
+      // Top navigation bar.
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Text("Study Schedule",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+
+        title: Text(
+          "Study Schedule",
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
+
+      // Main screen content.
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
-          // calendar card
+          // CALENDAR CARD.
           card(
             Column(
               children: [
+                // Month and navigation icons.
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text("September 2026",
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                    Text("‹ ›",
-                        style: TextStyle(fontSize: 16, color: AppColors.primary)),
+                    Text(
+                      "${_monthName(selectedScheduleDate.month)} ${selectedScheduleDate.year}",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () => _changeMonth(-1),
+                          child: Icon(
+                            Icons.chevron_left,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => _changeMonth(1),
+                          child: Icon(
+                            Icons.chevron_right,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
+
                 SizedBox(height: 11),
-                // row 1: day letters
-                Row(children: [
-                  cell("S", 1), cell("M", 1), cell("T", 1), cell("W", 1),
-                  cell("T", 1), cell("F", 1), cell("S", 1),
-                ]),
-                // row 2: 14 to 20 (16 and 18 have tasks)
-                Row(children: [
-                  cell("14", 0), cell("15", 0), cell("16", 3), cell("17", 0),
-                  cell("18", 3), cell("19", 0), cell("20", 0),
-                ]),
-                // row 3: 21 to 27 (22 is today, 24 has a task)
-                Row(children: [
-                  cell("21", 0), cell("22", 2), cell("23", 0), cell("24", 3),
-                  cell("25", 0), cell("26", 0), cell("27", 0),
-                ]),
+
+                // ROW 1: DAY LETTERS.
+                Row(
+                  children: [
+                    cell("S", 1, null),
+                    cell("M", 1, null),
+                    cell("T", 1, null),
+                    cell("W", 1, null),
+                    cell("T", 1, null),
+                    cell("F", 1, null),
+                    cell("S", 1, null),
+                  ],
+                ),
+
+                // ROW 2: DAYS 14 TO 20.
+                Row(
+                  children: [
+                    for (int day = 14; day <= 20; day++)
+                      cell(
+                        "$day",
+                        _dayType(day),
+                        DateTime(
+                          selectedScheduleDate.year,
+                          selectedScheduleDate.month,
+                          day,
+                        ),
+                      ),
+                  ],
+                ),
+
+                // ROW 3: DAYS 21 TO 27.
+                Row(
+                  children: [
+                    for (int day = 21; day <= 27; day++)
+                      cell(
+                        "$day",
+                        _dayType(day),
+                        DateTime(
+                          selectedScheduleDate.year,
+                          selectedScheduleDate.month,
+                          day,
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
 
-          // the plan for the selected day
-          sectionTitle("Mon, Sep 22"),
-          studyBlock("8:00 – 9:30 AM", "DB Study", AppColors.primary, Colors.white),
-          studyBlock("11:00 – 12:00 PM", "UI/UX Sketch", AppColors.accent, Colors.white),
-          studyBlock("4:00 – 5:00 PM", "Networks Reading", AppColors.grayMid, AppColors.ink),
+          // SELECTED DAY.
+          sectionTitle(
+            "${_weekdayName(selectedScheduleDate.weekday).substring(0, 3)}, "
+            "${_monthName(selectedScheduleDate.month).substring(0, 3)} "
+            "${selectedScheduleDate.day}",
+          ),
+
+          // DISPLAY ALL STUDY BLOCKS.
+          for (int i = 0; i < studyBlocks.length; i++)
+            if (studyBlocks[i]["date"] == null ||
+                studyBlocks[i]["date"] == dateKey(selectedScheduleDate))
+              studyBlock(
+                studyBlocks[i]["time"]!,
+                studyBlocks[i]["title"]!,
+                tagBg[i % tagBg.length],
+                tagFg[i % tagFg.length],
+              ),
 
           SizedBox(height: 2),
-          outlineButton("+ Add Study Block", () => print("Add study block")),
+
+          // ADD STUDY BLOCK BUTTON.
+          outlineButton("+ Add Study Block", () {
+            // Open Add Study Block screen.
+            Navigator.pushNamed(context, "/add-study-block").then((value) {
+              // Refresh the schedule after returning.
+              setState(() {});
+            });
+          }),
         ],
       ),
+
+      // Bottom navigation bar.
       bottomNavigationBar: bottomBar(context, 2),
     );
+  }
+
+  int _dayType(int day) {
+    if (day == selectedScheduleDate.day) return 2;
+    DateTime date = DateTime(
+      selectedScheduleDate.year,
+      selectedScheduleDate.month,
+      day,
+    );
+    bool hasTask = tasks.any((task) => task["dueDate"] == dateKey(date));
+    return hasTask ? 3 : 0;
   }
 }

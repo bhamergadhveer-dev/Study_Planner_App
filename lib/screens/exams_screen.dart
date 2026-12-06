@@ -1,16 +1,27 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../helpers.dart';
+import '../user_data.dart';
 
 // SCREEN 9: EXAMS & NOTIFICATIONS
 class ExamsScreen extends StatelessWidget {
-  // A function: one exam card (title + place on the left, countdown on the right)
-  Widget examCard(String title, String details, String days, Color titleColor,
-      Color cardColor, Color pillBg, Color pillFg) {
+  const ExamsScreen({super.key});
+
+  // Create one exam card.
+  Widget examCard(
+    String title,
+    String details,
+    String days,
+    Color titleColor,
+    Color cardColor,
+    Color pillBg,
+    Color pillFg,
+  ) {
     return colorCard(
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          // Exam title and details.
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -22,10 +33,17 @@ class ExamsScreen extends StatelessWidget {
                   color: titleColor,
                 ),
               ),
+
               SizedBox(height: 2),
-              Text(details, style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+
+              Text(
+                details,
+                style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+              ),
             ],
           ),
+
+          // Exam countdown.
           colorPill(days, pillBg, pillFg),
         ],
       ),
@@ -33,44 +51,93 @@ class ExamsScreen extends StatelessWidget {
     );
   }
 
-  // A function: one notification card
-  Widget notification(String text) {
+  // Create one notification card.
+  Widget notification(IconData icon, Color color, String text) {
     return card(
-      Text(text, style: TextStyle(fontSize: 13, color: AppColors.ink)),
+      Row(
+        children: [
+          // Notification icon.
+          Icon(icon, color: color, size: 22),
+
+          SizedBox(width: 12),
+
+          // Notification message.
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 13, color: AppColors.ink),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.gray,
+
+      // Top navigation bar.
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Text("Exams & Notifications",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+
+        title: Text(
+          "Exams & Notifications",
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
+
+      // Main screen content.
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
+          // UPCOMING EXAMS.
           sectionTitle("Upcoming Exams"),
-          // the next exam is highlighted (pale gold card)
-          examCard("Database Systems — Quiz 2", "Sep 23, 10:00 AM · Room 204",
-              "2 days", AppColors.accent, AppColors.accentLight,
-              AppColors.accent, Colors.white),
-          examCard("Operating Systems — Midterm", "Oct 2, 9:00 AM · Room 110",
-              "11 days", AppColors.ink, Colors.white,
-              AppColors.grayMid, AppColors.ink),
 
+          for (int i = 0; i < exams.length; i++)
+            examCard(
+              exams[i]["title"]!,
+              exams[i]["details"]!,
+              exams[i]["days"]!,
+              i == 0 ? AppColors.accent : AppColors.ink,
+              i == 0 ? AppColors.accentLight : Colors.white,
+              i == 0 ? AppColors.accent : AppColors.grayMid,
+              i == 0 ? Colors.white : AppColors.ink,
+            ),
+
+          // NOTIFICATIONS.
           sectionTitle("Notifications"),
-          notification("🔔 Reminder: SQL Lab Report due tomorrow"),
-          notification("📌 New study block added for Wed"),
-          notification("✅ You completed 3 tasks today — nice work!"),
+
+          notification(
+            Icons.notifications_active,
+            AppColors.primary,
+            tasks.any((task) => task["done"] != "true")
+                ? "Reminder: ${tasks.firstWhere((task) => task["done"] != "true")["title"]} is still pending"
+                : "No pending task reminders",
+          ),
+
+          notification(
+            Icons.push_pin,
+            AppColors.accent,
+            studyBlocks.isNotEmpty
+                ? "Study block: ${studyBlocks.last["title"]}"
+                : "No study blocks scheduled",
+          ),
+
+          notification(
+            Icons.check_circle,
+            AppColors.subjectGreen,
+            "You completed ${tasks.where((task) => task["done"] == "true" && task["dueDate"] == dateKey(DateTime.now())).length} tasks today — nice work!",
+          ),
         ],
       ),
-      // the design highlights "Schedule" on this screen too
+
+      // Bottom navigation bar.
       bottomNavigationBar: bottomBar(context, 2),
     );
   }

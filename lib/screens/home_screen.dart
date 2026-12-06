@@ -1,18 +1,36 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../helpers.dart';
+import '../user_data.dart';
 
-// SCREEN 3: HOME  (Topic 1 AppBar, Topic 4 Row/Column, Topic 7 Container)
-class HomeScreen extends StatelessWidget {
-  // A function: one "Upcoming" card. Tapping it opens Tasks.
-  Widget upcomingCard(BuildContext context, String title, String time,
-      String tag, Color tagColor) {
+// SCREEN 3: HOME SCREEN
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  // Creates an upcoming task or exam card.
+  Widget upcomingCard(
+    BuildContext context,
+    String title,
+    String time,
+    String tag,
+    Color tagColor,
+    String route,
+  ) {
     return InkWell(
-      onTap: () => Navigator.pushNamed(context, "/tasks"),
+      onTap: () async {
+        await Navigator.pushNamed(context, route);
+        if (mounted) setState(() {});
+      },
       child: card(
         Row(
           children: [
-            // Expanded: the text takes the free space, the pill sits at the end
+            // Shows the title and time.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -26,10 +44,15 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 2),
-                  Text(time, style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+                  Text(
+                    time,
+                    style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                  ),
                 ],
               ),
             ),
+
+            // Shows the Exam or Task label.
             colorPill(tag, tagColor, Colors.white),
           ],
         ),
@@ -37,15 +60,33 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // A function: one small subject card with a progress bar.
-  Widget subjectBox(BuildContext context, String name, int percent, Color color) {
+  // Creates a subject card with a progress bar.
+  Widget subjectBox(
+    BuildContext context,
+    Map<String, String> subject,
+    Color color,
+  ) {
+    List<Map<String, String>> subjectTasks = tasks
+        .where((task) => task["subject"] == subject["name"])
+        .toList();
+    int percent = subjectTasks.isEmpty
+        ? int.tryParse(subject["percent"]!.replaceAll("%", "")) ?? 0
+        : (subjectTasks.where((task) => task["done"] == "true").length *
+                  100 /
+                  subjectTasks.length)
+              .round();
+    String displayName = subject["name"]!;
+    if (displayName == "Database Systems") displayName = "Database";
+    if (displayName == "UI / UX Design") displayName = "UI / UX";
     return InkWell(
-      onTap: () => Navigator.pushNamed(context, "/subject-details"),
+      onTap: () {
+        Navigator.pushNamed(context, "/subject-details", arguments: subject);
+      },
       child: card(
         Column(
           children: [
             Text(
-              name,
+              displayName,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
@@ -60,33 +101,74 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  String _taskDueLabel(Map<String, String> task) {
+    DateTime? dueDate = readDate(task["dueDate"]);
+    if (dueDate == null) return "No due date";
+    DateTime today = DateTime.now();
+    DateTime dateOnly = DateTime(dueDate.year, dueDate.month, dueDate.day);
+    DateTime todayOnly = DateTime(today.year, today.month, today.day);
+    if (dateOnly == todayOnly) return "Today, ${task["dueTime"]}";
+    if (dateOnly == todayOnly.add(Duration(days: 1))) return "Tomorrow";
+    return "${dueDate.month}/${dueDate.day}";
+  }
+
+  @override
   Widget build(BuildContext context) {
+    List<Map<String, String>> todayTasks = tasks.where((task) {
+      return task["dueDate"] == dateKey(DateTime.now());
+    }).toList();
+    int completedToday = todayTasks
+        .where((task) => task["done"] == "true")
+        .length;
+    int progress = todayTasks.isEmpty
+        ? 0
+        : (completedToday * 100 / todayTasks.length).round();
+    List<Map<String, String>> upcomingTasks =
+        tasks.where((task) => task["done"] != "true").toList()..sort(
+          (first, second) =>
+              (first["dueDate"] ?? "").compareTo(second["dueDate"] ?? ""),
+        );
+
     return Scaffold(
       backgroundColor: AppColors.gray,
 
-      // white top bar: greeting on the left, bell on the right (actions)
+      // Top navigation bar.
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: AppColors.ink,
         elevation: 0,
-        scrolledUnderElevation: 0, // bar keeps its color when the page scrolls
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        title: Text(
-          "Hi, BHAMER 👋",
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+
+        // Greeting and app user name.
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "Hi, $userName",
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(width: 6),
+            Icon(Icons.waving_hand, color: AppColors.accent, size: 20),
+          ],
         ),
+
+        // Notification button.
         actions: [
           IconButton(
-            onPressed: () => Navigator.pushNamed(context, "/exams"),
-            icon: Text("🔔", style: TextStyle(fontSize: 20)),
+            onPressed: () {
+              Navigator.pushNamed(context, "/exams");
+            },
+            icon: Icon(Icons.notifications, color: AppColors.primary),
           ),
         ],
       ),
 
+      // Main scrollable content.
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
-          // 1) green progress card
+          // 1. Today's progress card.
           colorCard(
             Column(
               children: [
@@ -96,11 +178,13 @@ class HomeScreen extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Today's Progress",
-                            style: TextStyle(fontSize: 12, color: Colors.white70)),
+                        Text(
+                          "Today's Progress",
+                          style: TextStyle(fontSize: 12, color: Colors.white70),
+                        ),
                         SizedBox(height: 3),
                         Text(
-                          "3 of 5 tasks done",
+                          "$completedToday of ${todayTasks.length} tasks done",
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
@@ -109,11 +193,13 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+
+                    // Progress percentage.
                     CircleAvatar(
                       radius: 20,
                       backgroundColor: Colors.white24,
                       child: Text(
-                        "60%",
+                        "$progress%",
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -123,32 +209,61 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+
                 SizedBox(height: 11),
-                progressBar(60, Colors.white, Colors.white30),
+
+                // Progress bar.
+                progressBar(progress, Colors.white, Colors.white30),
               ],
             ),
             AppColors.primary,
           ),
 
-          // 2) upcoming
+          // 2. Upcoming tasks and exams.
           sectionTitle("Upcoming"),
-          upcomingCard(context, "Database Systems — Quiz 2", "Tomorrow, 10:00 AM",
-              "Exam", AppColors.accent),
-          upcomingCard(context, "UI/UX — Wireframe Submission", "Fri, 11:59 PM",
-              "Task", AppColors.primary),
 
-          // 3) my subjects: two cards side by side
+          if (exams.isNotEmpty)
+            upcomingCard(
+              context,
+              exams.first["title"]!,
+              exams.first["details"]!,
+              "Exam",
+              AppColors.accent,
+              "/exams",
+            ),
+
+          if (upcomingTasks.isNotEmpty)
+            upcomingCard(
+              context,
+              upcomingTasks.first["title"]!,
+              _taskDueLabel(upcomingTasks.first),
+              "Task",
+              AppColors.primary,
+              "/tasks",
+            ),
+
+          // 3. My subjects.
           sectionTitle("My Subjects"),
-          Row(
-            children: [
-              Expanded(child: subjectBox(context, "Database", 70, AppColors.primary)),
-              SizedBox(width: 12),
-              Expanded(child: subjectBox(context, "UI / UX", 45, AppColors.accent)),
-            ],
-          ),
+
+          if (subjects.isNotEmpty)
+            Row(
+              children: [
+                for (int i = 0; i < subjects.length && i < 2; i++) ...[
+                  if (i > 0) SizedBox(width: 12),
+                  Expanded(
+                    child: subjectBox(
+                      context,
+                      subjects[i],
+                      i == 0 ? AppColors.primary : AppColors.accent,
+                    ),
+                  ),
+                ],
+              ],
+            ),
         ],
       ),
 
+      // Bottom navigation bar.
       bottomNavigationBar: bottomBar(context, 0),
     );
   }

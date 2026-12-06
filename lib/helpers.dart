@@ -68,12 +68,31 @@ Widget sectionTitle(String text) {
 // Expanded(flex: 70) and Expanded(flex: 30) share the width 70% / 30%.
 // ClipRRect (Topic 3) rounds the corners of the whole bar.
 Widget progressBar(int percent, Color fill, Color track) {
+  int safePercent = percent.clamp(0, 100);
+  if (safePercent == 0) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: Container(height: 10, color: track),
+    );
+  }
+  if (safePercent == 100) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: Container(height: 10, color: fill),
+    );
+  }
   return ClipRRect(
     borderRadius: BorderRadius.circular(11),
     child: Row(
       children: [
-        Expanded(flex: percent, child: Container(height: 10, color: fill)),
-        Expanded(flex: 100 - percent, child: Container(height: 10, color: track)),
+        Expanded(
+          flex: safePercent,
+          child: Container(height: 10, color: fill),
+        ),
+        Expanded(
+          flex: 100 - safePercent,
+          child: Container(height: 10, color: track),
+        ),
       ],
     ),
   );
@@ -94,7 +113,10 @@ Widget wideButton(String text, Color color, Function onTap) {
         padding: EdgeInsets.symmetric(vertical: 15),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+      ),
     ),
   );
 }
@@ -107,22 +129,32 @@ Widget outlineButton(String text, Function onTap) {
         onTap();
       },
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        backgroundColor: Colors.white,
+        foregroundColor: Colors.white,
+        backgroundColor: AppColors.primary,
         side: BorderSide(color: AppColors.primary),
         padding: EdgeInsets.symmetric(vertical: 15),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+      ),
     ),
   );
 }
 
 // ---------- fieldStyle: one look for every text box (Topic 6) ----------
 InputDecoration fieldStyle(String hint) {
+  return iconFieldStyle(hint, null); // null = no icon
+}
+
+// same box, with an icon on the left (prefixIcon, like in your notes)
+InputDecoration iconFieldStyle(String hint, IconData? icon) {
   return InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(color: AppColors.inkSoft, fontSize: 13),
+    // if an icon was given, show it. If not, show nothing.
+    prefixIcon: icon == null ? null : Icon(icon, color: AppColors.inkSoft),
     filled: true,
     fillColor: Colors.white,
     contentPadding: EdgeInsets.all(14),
@@ -135,8 +167,14 @@ InputDecoration fieldStyle(String hint) {
 
 // ---------- taskRow: checkbox + title + subject + a widget on the right ----------
 // done = true gives a filled checkbox. "tag" can be a pill or SizedBox().
-Widget taskRow(String title, String subject, bool done, Widget tag) {
-  return Padding(
+Widget taskRow(
+  String title,
+  String subject,
+  bool done,
+  Widget tag, {
+  VoidCallback? onTap,
+}) {
+  Widget row = Padding(
     padding: EdgeInsets.symmetric(vertical: 9),
     child: Row(
       children: [
@@ -145,7 +183,9 @@ Widget taskRow(String title, String subject, bool done, Widget tag) {
           width: 18,
           height: 18,
           decoration: BoxDecoration(
-            color: done ? AppColors.primary : Colors.transparent, // if done: green
+            color: done
+                ? AppColors.primary
+                : Colors.transparent, // if done: green
             borderRadius: BorderRadius.circular(5),
             border: Border.all(color: AppColors.primary, width: 1.5),
           ),
@@ -163,7 +203,10 @@ Widget taskRow(String title, String subject, bool done, Widget tag) {
                   color: AppColors.ink,
                 ),
               ),
-              Text(subject, style: TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+              Text(
+                subject,
+                style: TextStyle(fontSize: 11, color: AppColors.inkSoft),
+              ),
             ],
           ),
         ),
@@ -171,6 +214,7 @@ Widget taskRow(String title, String subject, bool done, Widget tag) {
       ],
     ),
   );
+  return onTap == null ? row : InkWell(onTap: onTap, child: row);
 }
 
 // ---------- bottomBar: Home / Subjects / Schedule / Profile ----------
@@ -181,7 +225,8 @@ Widget bottomBar(BuildContext context, int active) {
       color: Colors.white,
       border: Border(top: BorderSide(color: AppColors.grayMid, width: 1)),
     ),
-    child: SafeArea( // keeps the bar above the phone's bottom edge
+    child: SafeArea(
+      // keeps the bar above the phone's bottom edge
       top: false,
       child: SizedBox(
         height: 60,
@@ -198,10 +243,17 @@ Widget bottomBar(BuildContext context, int active) {
   );
 }
 
-// One tab: a small rounded square and a label under it.
+// One tab: a small rounded square with an icon inside, and a label under it.
 Widget tabItem(BuildContext context, int index, int active) {
   List<String> names = ["Home", "Subjects", "Schedule", "Profile"];
   List<String> routes = ["/home", "/subjects", "/schedule", "/profile"];
+  // one icon for each tab, in the same order as the names
+  List<IconData> icons = [
+    Icons.home,
+    Icons.menu_book,
+    Icons.calendar_month,
+    Icons.person,
+  ];
   bool isActive = (index == active);
 
   return Expanded(
@@ -212,11 +264,18 @@ Widget tabItem(BuildContext context, int index, int active) {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 24,
-            height: 24,
+            width: 30,
+            height: 30,
+            alignment: Alignment.center, // puts the icon in the middle
             decoration: BoxDecoration(
               color: isActive ? AppColors.primary : AppColors.grayMid,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              icons[index],
+              size: 18,
+              // active tab: white icon on green. Other tabs: grey-green icon.
+              color: isActive ? Colors.white : AppColors.inkSoft,
             ),
           ),
           SizedBox(height: 3),

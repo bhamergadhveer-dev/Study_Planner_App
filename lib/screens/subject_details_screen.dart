@@ -1,27 +1,55 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../helpers.dart';
+import '../user_data.dart';
 
 // SCREEN 5: SUBJECT DETAILS
-// The back arrow appears by itself because this page was opened
-// with Navigator.pushNamed (Topic 9).
 class SubjectDetailsScreen extends StatelessWidget {
+  const SubjectDetailsScreen({super.key});
+
+  @override
   Widget build(BuildContext context) {
+    Object? routeArgument = ModalRoute.of(context)?.settings.arguments;
+    Map<String, String> subject = subjects.first;
+    if (routeArgument is Map<String, String>) {
+      subject = routeArgument;
+    }
+
+    String subjectName = subject["name"]!;
+    List<Map<String, String>> subjectTasks = tasks
+        .where((task) => task["subject"] == subjectName)
+        .toList();
+    List<Map<String, String>> subjectExams = exams
+        .where((exam) => exam["subject"] == subjectName)
+        .toList();
+    int completedCount = subjectTasks
+        .where((task) => task["done"] == "true")
+        .length;
+    int pendingCount = subjectTasks.length - completedCount;
+    int percent = subjectTasks.isEmpty
+        ? 0
+        : (completedCount * 100 / subjectTasks.length).round();
     return Scaffold(
       backgroundColor: AppColors.gray,
+
+      // Top navigation bar.
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Text("Database Systems",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(
+          subjectName,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
       ),
+
+      // Main screen content.
       body: ListView(
         padding: EdgeInsets.all(20),
         children: [
-          // 1) overall progress (pale gold card)
+          // 1. Overall progress card.
           colorCard(
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -29,11 +57,13 @@ class SubjectDetailsScreen extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Overall Progress",
-                        style: TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                    Text(
+                      "Overall Progress",
+                      style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                    ),
                     SizedBox(height: 3),
                     Text(
-                      "70% complete",
+                      "$percent% complete",
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
@@ -42,11 +72,12 @@ class SubjectDetailsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: AppColors.accent,
                   child: Text(
-                    "70%",
+                    "$percent%",
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -59,8 +90,9 @@ class SubjectDetailsScreen extends StatelessWidget {
             AppColors.accentLight,
           ),
 
-          // 2) task breakdown: 4 completed, 2 pending (4 of 6 = 66%)
+          // 2. Task breakdown.
           sectionTitle("Task Breakdown"),
+
           card(
             Column(
               children: [
@@ -68,39 +100,81 @@ class SubjectDetailsScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text("Completed", style: TextStyle(fontSize: 13)),
-                    Text("4", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      "$completedCount",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
+
                 SizedBox(height: 8),
-                progressBar(66, AppColors.primary, AppColors.grayMid),
+
+                progressBar(percent, AppColors.primary, AppColors.grayMid),
+
                 SizedBox(height: 8),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text("Pending", style: TextStyle(fontSize: 13)),
-                    Text("2", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      "$pendingCount",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
           ),
 
-          // 3) assignments (plain rows, no card, like the design)
+          // 3. Assignments.
           sectionTitle("Assignments"),
-          taskRow("ER Diagram Submission", "Completed · Sep 10", true, SizedBox()),
-          taskRow("Normalization Worksheet", "Due Sep 20", false, SizedBox()),
-          taskRow("SQL Lab Report", "Due Sep 24", false, SizedBox()),
 
-          // 4) notes
+          for (Map<String, String> task in subjectTasks)
+            taskRow(
+              task["title"]!,
+              task["done"] == "true" ? "Completed" : _dueLabel(task["dueDate"]),
+              task["done"] == "true",
+              SizedBox(),
+            ),
+
+          for (Map<String, String> exam in subjectExams)
+            taskRow(exam["title"]!, exam["details"]!, false, pill("Exam")),
+
+          // 4. Notes and resources.
           SizedBox(height: 11),
+
           sectionTitle("Notes & Resources"),
+
           card(
-            Text("📄 Lecture Slides — Week 5",
-                style: TextStyle(fontSize: 13, color: AppColors.ink)),
+            Row(
+              children: [
+                Icon(Icons.description, color: AppColors.accent),
+                SizedBox(width: 10),
+                Text(
+                  subject["resource"] ?? "$subjectName study materials",
+                  style: TextStyle(fontSize: 13, color: AppColors.ink),
+                ),
+              ],
+            ),
           ),
         ],
       ),
+
+      // Bottom navigation bar.
       bottomNavigationBar: bottomBar(context, 1),
     );
+  }
+
+  String _dueLabel(String? value) {
+    DateTime? dueDate = readDate(value);
+    if (dueDate == null) return "No due date";
+    return "Due ${dueDate.month}/${dueDate.day}";
   }
 }
